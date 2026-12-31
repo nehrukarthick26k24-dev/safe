@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons, Key, MaterialApp, SizedBox, Text;
+    show CircularProgressIndicator, Icons, Key, ListView, MaterialApp, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -37,7 +37,7 @@ void main() {
   testWidgets('starts empty and saves a manually entered place', (tester) async {
     await _launchApp(tester);
 
-    expect(find.text('No places saved yet'), findsOneWidget);
+    expect(find.text('0 SAVED'), findsOneWidget);
     await tester.tap(find.text('Add place'));
     await tester.pumpAndSettle();
 
@@ -174,7 +174,7 @@ void main() {
     expect(find.text('Delete place?'), findsOneWidget);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    expect(find.text('No places saved yet'), findsOneWidget);
+    await _expectHomeEmpty(tester);
   });
 
   testWidgets('bookmarks a place for frequent use and persists the bookmark', (tester) async {
@@ -521,7 +521,7 @@ void main() {
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No places saved yet'), findsOneWidget);
+    await _expectHomeEmpty(tester);
   });
 
   testWidgets('Get Started completes the final onboarding page', (tester) async {
@@ -547,15 +547,21 @@ Future<void> _launchApp(WidgetTester tester) async {
   await tester.pumpWidget(_testApp());
   await tester.pump(const Duration(seconds: 2));
   for (var attempt = 0; attempt < 100; attempt++) {
-    if (find.text('No places saved yet').evaluate().isNotEmpty) return;
+    if (find.byKey(const Key('home-place-search')).evaluate().isNotEmpty) return;
     await tester.pump(const Duration(milliseconds: 100));
   }
-  tester.printToConsole(
-    'Startup text: ${tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).toList()}',
-  );
-  tester.printToConsole(
-    'Startup widgets: ${tester.allWidgets.map((widget) => widget.runtimeType).toList()}',
-  );
+  expect(find.byKey(const Key('home-place-search')), findsOneWidget);
+}
+
+Future<void> _expectHomeEmpty(WidgetTester tester) async {
+  final homeList = find
+      .ancestor(
+        of: find.byKey(const Key('home-place-search')),
+        matching: find.byType(ListView),
+      )
+      .first;
+  await tester.drag(homeList, const Offset(0, -800));
+  await tester.pumpAndSettle();
   expect(find.text('No places saved yet'), findsOneWidget);
 }
 
