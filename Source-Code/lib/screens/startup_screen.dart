@@ -1,13 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/place_repository.dart';
 import '../theme/app_theme.dart';
 import 'home_shell.dart';
 import 'onboarding_screen.dart';
 import 'splash_screen.dart';
 
 class StartupScreen extends StatefulWidget {
-  const StartupScreen({super.key});
+  const StartupScreen({
+    super.key,
+    this.repository,
+  });
+
+  final PlaceRepository? repository;
 
   @override
   State<StartupScreen> createState() => _StartupScreenState();
@@ -95,7 +101,7 @@ class _StartupScreenState extends State<StartupScreen> {
         errorMessage: _onboardingError,
       );
     }
-    return const SafeMateShell();
+    return SafeMateShell(repository: widget.repository);
   }
 }
 

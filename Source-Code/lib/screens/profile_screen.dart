@@ -67,6 +67,15 @@ class ProfileScreen extends StatelessWidget {
               subtitle: const Text('Places you add are kept on this device.'),
             ),
           ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.location_on_outlined, color: AppTheme.purple),
+              title: const Text('Optional location'),
+              subtitle: const Text(
+                'Used only for distance sorting. SafeMate does not save or share it.',
+              ),
+            ),
+          ),
           const SizedBox(height: 22),
           Text(
             'HELP',
@@ -81,7 +90,7 @@ class ProfileScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.emergency_outlined, color: AppTheme.purple),
               title: const Text('Emergency access'),
-              subtitle: const Text('Read what to do in an urgent situation.'),
+              subtitle: const Text('Safety guidance and a 112 call option.'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: onEmergencyAccess,
             ),

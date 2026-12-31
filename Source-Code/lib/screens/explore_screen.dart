@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/geo_coordinates.dart';
 import '../models/safe_place.dart';
 import '../theme/app_theme.dart';
+import '../services/place_distance_service.dart';
 import '../widgets/place_category_icon.dart';
 import '../widgets/saved_place_card.dart';
 
@@ -13,6 +15,12 @@ class ExploreScreen extends StatefulWidget {
     required this.onCategorySelected,
     required this.onAddPlace,
     required this.onEditPlace,
+    required this.onNavigatePlace,
+    required this.onToggleBookmark,
+    required this.currentLocation,
+    required this.isLocating,
+    required this.onEnableDistanceSort,
+    required this.onDisableDistanceSort,
   });
 
   final List<SafePlace> places;
@@ -20,26 +28,35 @@ class ExploreScreen extends StatefulWidget {
   final ValueChanged<String?> onCategorySelected;
   final VoidCallback onAddPlace;
   final ValueChanged<SafePlace> onEditPlace;
+  final ValueChanged<SafePlace> onNavigatePlace;
+  final ValueChanged<SafePlace> onToggleBookmark;
+  final GeoCoordinates? currentLocation;
+  final bool isLocating;
+  final VoidCallback onEnableDistanceSort;
+  final VoidCallback onDisableDistanceSort;
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
+  final _distanceService = const PlaceDistanceService();
   String _query = '';
 
   List<SafePlace> get _results {
     final query = _query.trim().toLowerCase();
-    return widget.places.where((place) {
+    final results = widget.places.where((place) {
       final matchesCategory =
           widget.selectedCategory == null || place.category == widget.selectedCategory;
-      final matchesQuery = query.isEmpty ||
-          place.name.toLowerCase().contains(query) ||
-          place.address.toLowerCase().contains(query) ||
-          place.notes.toLowerCase().contains(query) ||
-          place.category.toLowerCase().contains(query);
-      return matchesCategory && matchesQuery;
+      return matchesCategory && place.matchesSearch(query);
     }).toList();
+    final location = widget.currentLocation;
+    return location == null ? results : _distanceService.sortNearestFirst(results, location);
+  }
+
+  String? _distanceLabel(SafePlace place) {
+    final location = widget.currentLocation;
+    return location == null ? null : _distanceService.formatDistance(place, location);
   }
 
   @override
@@ -69,9 +86,50 @@ class _ExploreScreenState extends State<ExploreScreen> {
             key: const Key('explore-place-search'),
             onChanged: (value) => setState(() => _query = value),
             decoration: const InputDecoration(
-              hintText: 'Search saved places',
+              hintText: 'Search places or areas',
               prefixIcon: Icon(Icons.search_rounded),
             ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: widget.isLocating ? null : widget.onEnableDistanceSort,
+                icon: widget.isLocating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        widget.currentLocation == null
+                            ? Icons.my_location_rounded
+                            : Icons.near_me_rounded,
+                      ),
+                label: Text(
+                  widget.isLocating
+                      ? 'Finding location...'
+                      : widget.currentLocation == null
+                          ? 'Sort by distance'
+                          : 'Refresh distance',
+                ),
+              ),
+              if (widget.currentLocation != null)
+                TextButton(
+                  onPressed: widget.onDisableDistanceSort,
+                  child: const Text('Turn off'),
+                ),
+            ],
+          ),
+          Text(
+            widget.currentLocation == null
+                ? 'Distance sorting needs device location and manually entered place coordinates.'
+                : 'Places without coordinates appear after places with distances.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
           ),
           const SizedBox(height: 18),
           GridView.builder(
@@ -125,6 +183,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
               SavedPlaceCard(
                 place: place,
                 onTap: () => widget.onEditPlace(place),
+                onNavigate: () => widget.onNavigatePlace(place),
+                onToggleBookmark: () => widget.onToggleBookmark(place),
+                distanceLabel: _distanceLabel(place),
               ),
         ],
       ),

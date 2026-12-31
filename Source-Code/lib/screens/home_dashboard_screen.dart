@@ -12,6 +12,8 @@ class HomeDashboardScreen extends StatefulWidget {
     required this.places,
     required this.onAddPlace,
     required this.onEditPlace,
+    required this.onNavigatePlace,
+    required this.onToggleBookmark,
     required this.onExploreCategory,
     required this.onEmergencyAccess,
   });
@@ -19,6 +21,8 @@ class HomeDashboardScreen extends StatefulWidget {
   final List<SafePlace> places;
   final VoidCallback onAddPlace;
   final ValueChanged<SafePlace> onEditPlace;
+  final ValueChanged<SafePlace> onNavigatePlace;
+  final ValueChanged<SafePlace> onToggleBookmark;
   final ValueChanged<String?> onExploreCategory;
   final VoidCallback onEmergencyAccess;
 
@@ -39,12 +43,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<SafePlace> get _matchingPlaces {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return widget.places.take(3).toList();
-    return widget.places.where((place) {
-      return place.name.toLowerCase().contains(query) ||
-          place.address.toLowerCase().contains(query) ||
-          place.notes.toLowerCase().contains(query) ||
-          place.category.toLowerCase().contains(query);
-    }).toList();
+    return widget.places.where((place) => place.matchesSearch(query)).toList();
   }
 
   @override
@@ -82,7 +81,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             onChanged: (value) => setState(() => _query = value),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search your saved places',
+              hintText: 'Search places or areas',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: isSearching
                   ? IconButton(
@@ -170,6 +169,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               SavedPlaceCard(
                 place: place,
                 onTap: () => widget.onEditPlace(place),
+                onNavigate: () => widget.onNavigatePlace(place),
+                onToggleBookmark: () => widget.onToggleBookmark(place),
               ),
         ],
       ),
@@ -275,7 +276,7 @@ class _EmergencyCard extends StatelessWidget {
                     ),
                     SizedBox(height: 3),
                     Text(
-                      'Open urgent-help guidance',
+                      'Safety guidance and 112 call option',
                       style: TextStyle(color: AppTheme.navy, fontSize: 12),
                     ),
                   ],
