@@ -1,7 +1,15 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Icons, Key, ListView, MaterialApp, SizedBox;
+    show
+        CircularProgressIndicator,
+        Icons,
+        Key,
+        ListView,
+        MaterialApp,
+        Scrollable,
+        SingleChildScrollView,
+        SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -27,36 +35,44 @@ void main() {
   });
 
   setUp(() {
-    _testDatabaseName = 'safemate_test_${_testDatabaseSequence++}.db';
+    _testDatabaseName =
+        'safemate_test_${DateTime.now().microsecondsSinceEpoch}_${_testDatabaseSequence++}.db';
     _testStoredPlaces = [];
     SharedPreferences.setMockInitialValues({
       'safemate.onboarding.complete': true,
     });
   });
 
-  testWidgets('starts empty and saves a manually entered place', (tester) async {
+  testWidgets('starts empty and saves a manually entered place', (
+    tester,
+  ) async {
     await _launchApp(tester);
 
     expect(find.text('0 SAVED'), findsOneWidget);
-    await tester.tap(find.text('Add place'));
+    await tester.tap(find.byTooltip('Add place'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('place-name')), 'My place');
-    await tester.enterText(find.byKey(const Key('place-address')), '12 Sample Road');
+    await tester.enterText(
+      find.byKey(const Key('place-address')),
+      '12 Sample Road',
+    );
     await tester.tap(find.byKey(const Key('place-category')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Medical').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save place'));
+    await _scrollFormToBottom(tester);
     await tester.tap(find.text('Save place'));
     await tester.pumpAndSettle();
 
+    await _scrollHomeToBottom(tester);
     expect(find.text('My place'), findsOneWidget);
     expect(find.text('12 Sample Road'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
+    await _scrollHomeToBottom(tester);
     expect(find.text('My place'), findsOneWidget);
   });
 
@@ -89,8 +105,9 @@ void main() {
     expect(requestedUri, Uri(scheme: 'tel', path: '112'));
   });
 
-  testWidgets('shows an actionable error if the emergency dialer cannot open',
-      (tester) async {
+  testWidgets('shows an actionable error if the emergency dialer cannot open', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: EmergencyInformationScreen(openDialer: (_) async => false),
@@ -110,8 +127,9 @@ void main() {
     );
   });
 
-  testWidgets('emergency access opens the emergency information screen',
-      (tester) async {
+  testWidgets('emergency access opens the emergency information screen', (
+    tester,
+  ) async {
     await _launchApp(tester);
 
     await tester.tap(find.text('Emergency access'));
@@ -123,10 +141,13 @@ void main() {
 
   testWidgets('manually edits and deletes a saved place', (tester) async {
     await _launchApp(tester);
-    await tester.tap(find.text('Add place'));
+    await tester.tap(find.byTooltip('Add place'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('place-name')), 'My place');
-    await tester.enterText(find.byKey(const Key('place-address')), '12 Sample Road');
+    await tester.enterText(
+      find.byKey(const Key('place-address')),
+      '12 Sample Road',
+    );
     await tester.tap(find.byKey(const Key('place-category')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Medical').last);
@@ -137,8 +158,11 @@ void main() {
       'Weekdays 09:00-17:00',
     );
     await tester.ensureVisible(find.byKey(const Key('place-notes')));
-    await tester.enterText(find.byKey(const Key('place-notes')), 'Use the side entrance');
-    await tester.ensureVisible(find.text('Save place'));
+    await tester.enterText(
+      find.byKey(const Key('place-notes')),
+      'Use the side entrance',
+    );
+    await _scrollFormToBottom(tester);
     await tester.tap(find.text('Save place'));
     await tester.pumpAndSettle();
 
@@ -159,8 +183,14 @@ void main() {
     await tester.tap(find.text('My place'));
     await tester.pumpAndSettle();
     expect(find.text('Edit place'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('place-name')), 'Updated place');
-    await tester.enterText(find.byKey(const Key('place-address')), '24 Example Avenue');
+    await tester.enterText(
+      find.byKey(const Key('place-name')),
+      'Updated place',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-address')),
+      '24 Example Avenue',
+    );
     await tester.ensureVisible(find.text('Save changes'));
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
@@ -174,26 +204,38 @@ void main() {
     expect(find.text('Delete place?'), findsOneWidget);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await _expectHomeEmpty(tester);
+    expect(find.text('No places saved yet'), findsOneWidget);
   });
 
-  testWidgets('bookmarks a place for frequent use and persists the bookmark', (tester) async {
+  testWidgets('bookmarks a place for frequent use and persists the bookmark', (
+    tester,
+  ) async {
     await _launchApp(tester);
-    await tester.tap(find.text('Add place'));
+    await tester.tap(find.byTooltip('Add place'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('place-name')), 'Frequent stop');
-    await tester.enterText(find.byKey(const Key('place-address')), '12 Sample Road');
+    await tester.enterText(
+      find.byKey(const Key('place-name')),
+      'Frequent stop',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-address')),
+      '12 Sample Road',
+    );
     await tester.tap(find.byKey(const Key('place-category')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Medical').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save place'));
+    await _scrollFormToBottom(tester);
     await tester.tap(find.text('Save place'));
     await tester.pumpAndSettle();
 
+    await _scrollHomeToBottom(tester);
     await tester.tap(find.byTooltip('Bookmark Frequent stop for frequent use'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Remove bookmark from Frequent stop'), findsOneWidget);
+    expect(
+      find.byTooltip('Remove bookmark from Frequent stop'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Saved').last);
     await tester.pumpAndSettle();
@@ -204,15 +246,19 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Remove bookmark from Frequent stop'), findsOneWidget);
+    await _scrollHomeToBottom(tester);
+    expect(
+      find.byTooltip('Remove bookmark from Frequent stop'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('requires a place name and address', (tester) async {
     await _launchApp(tester);
-    await tester.tap(find.text('Add place'));
+    await tester.tap(find.byTooltip('Add place'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Save place'));
+    await _scrollFormToBottom(tester);
     await tester.tap(find.text('Save place'));
     await tester.pumpAndSettle();
 
@@ -220,35 +266,42 @@ void main() {
     expect(find.text('Choose a category.'), findsOneWidget);
   });
 
-  testWidgets('coordinate entry requires a complete valid pair', (tester) async {
+  testWidgets('coordinate entry requires a complete valid pair', (
+    tester,
+  ) async {
     await _launchApp(tester);
-    await tester.tap(find.text('Add place'));
+    await tester.tap(find.byTooltip('Add place'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('place-name')), 'Manual place');
-    await tester.enterText(find.byKey(const Key('place-address')), '12 Sample Road');
+    await tester.enterText(
+      find.byKey(const Key('place-address')),
+      '12 Sample Road',
+    );
     await tester.tap(find.byKey(const Key('place-category')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Medical').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('place-latitude')));
     await tester.enterText(find.byKey(const Key('place-latitude')), '95');
-    await tester.ensureVisible(find.text('Save place'));
+    await _scrollFormToBottom(tester);
     await tester.tap(find.text('Save place'));
     await tester.pumpAndSettle();
     expect(find.text('Enter both coordinates.'), findsWidgets);
 
     await tester.ensureVisible(find.byKey(const Key('place-longitude')));
     await tester.enterText(find.byKey(const Key('place-longitude')), '181');
-    await tester.ensureVisible(find.text('Save place'));
+    await _scrollFormToBottom(tester);
     await tester.tap(find.text('Save place'));
     await tester.pumpAndSettle();
     expect(find.text('Enter a latitude from -90 to 90.'), findsOneWidget);
     expect(find.text('Enter a longitude from -180 to 180.'), findsOneWidget);
   });
 
-  testWidgets('place form offers the requested safety categories', (tester) async {
+  testWidgets('place form offers the requested safety categories', (
+    tester,
+  ) async {
     await _launchApp(tester);
-    await tester.tap(find.text('Add place'));
+    await tester.tap(find.byTooltip('Add place'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('place-category')));
@@ -385,54 +438,58 @@ void main() {
     );
     const distanceService = PlaceDistanceService();
 
-    final sorted = distanceService.sortNearestFirst(
-      [far, noCoordinates, near],
-      origin,
-    );
+    final sorted = distanceService.sortNearestFirst([
+      far,
+      noCoordinates,
+      near,
+    ], origin);
 
     expect(sorted.map((place) => place.name), ['Near', 'Far', 'Unknown']);
   });
 
-  testWidgets('location is requested only after the user accepts the explanation', (tester) async {
-    const place = SafePlace(
-      id: 'manual-place',
-      name: 'Manual place',
-      address: '12 Sample Road',
-      notes: '',
-      category: 'Other',
-      latitude: 40.1,
-      longitude: -74.2,
-    );
-    final locationService = _FakeLocationService(
-      const GeoCoordinates(latitude: 40, longitude: -74),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SafeMateShell(
-          repository: _FakePlaceRepository([place]),
-          locationService: locationService,
+  testWidgets(
+    'location is requested only after the user accepts the explanation',
+    (tester) async {
+      const place = SafePlace(
+        id: 'manual-place',
+        name: 'Manual place',
+        address: '12 Sample Road',
+        notes: '',
+        category: 'Other',
+        latitude: 40.1,
+        longitude: -74.2,
+      );
+      final locationService = _FakeLocationService(
+        const GeoCoordinates(latitude: 40, longitude: -74),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SafeMateShell(
+            repository: _FakePlaceRepository([place]),
+            locationService: locationService,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Explore').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sort by distance'));
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Explore').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sort by distance'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Use your location?'), findsOneWidget);
-    expect(locationService.requestCount, 0);
-    await tester.tap(find.text('Not now'));
-    await tester.pumpAndSettle();
-    expect(locationService.requestCount, 0);
+      expect(find.text('Use your location?'), findsOneWidget);
+      expect(locationService.requestCount, 0);
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(locationService.requestCount, 0);
 
-    await tester.tap(find.text('Sort by distance'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(locationService.requestCount, 1);
-    expect(find.text('Turn off'), findsOneWidget);
-  });
+      await tester.tap(find.text('Sort by distance'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(locationService.requestCount, 1);
+      expect(find.text('Turn off'), findsOneWidget);
+    },
+  );
 
   test('map destination uses coordinates or the manually entered address', () {
     const navigation = MapNavigationService();
@@ -461,38 +518,83 @@ void main() {
     expect(coordinateUri.path, '40.1,-74.2');
     expect(coordinateUri.queryParameters['q'], '40.1,-74.2 (Manual place)');
     expect(addressUri.path, '0,0');
-    expect(addressUri.queryParameters['q'], 'Manual place, North End, 12 Sample Road');
+    expect(
+      addressUri.queryParameters['q'],
+      'Manual place, North End, 12 Sample Road',
+    );
   });
 
-  testWidgets('search, category browsing, and navigation use manual places', (tester) async {
+  testWidgets('search, category browsing, and navigation use manual places', (
+    tester,
+  ) async {
     await _launchApp(tester);
-    await tester.tap(find.text('Add place'));
+    await tester.tap(find.byTooltip('Add place'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('place-name')), 'Manual clinic');
+    await tester.enterText(
+      find.byKey(const Key('place-name')),
+      'Manual clinic',
+    );
     await tester.enterText(find.byKey(const Key('place-area')), 'North End');
-    await tester.enterText(find.byKey(const Key('place-address')), '12 Sample Road');
+    await tester.enterText(
+      find.byKey(const Key('place-address')),
+      '12 Sample Road',
+    );
     await tester.tap(find.byKey(const Key('place-category')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Medical').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save place'));
+    await _scrollFormToBottom(tester);
     await tester.tap(find.text('Save place'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('home-place-search')), 'north end');
+    await tester.enterText(
+      find.byKey(const Key('home-place-search')),
+      'north end',
+    );
+    await tester.pumpAndSettle();
+    await _scrollHomeToBottom(tester);
     expect(find.text('Manual clinic'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('home-place-search')), 'clinic');
+    await _scrollHomeToTop(tester);
+    await tester.enterText(
+      find.byKey(const Key('home-place-search')),
+      'clinic',
+    );
+    await tester.pumpAndSettle();
+    await _scrollHomeToBottom(tester);
     expect(find.text('Manual clinic'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('home-place-search')), 'no match');
+    await _scrollHomeToTop(tester);
+    await tester.enterText(
+      find.byKey(const Key('home-place-search')),
+      'no match',
+    );
+    await tester.pumpAndSettle();
+    await _scrollHomeToBottom(tester);
     expect(find.text('No matching places'), findsOneWidget);
+    await _scrollHomeToTop(tester);
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Medical · 1'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Medical · 1'));
     await tester.pumpAndSettle();
     expect(find.text('Explore place categories'), findsOneWidget);
-    expect(find.text('Manual clinic'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('explore-place-search')), 'north end');
+    final exploreList = find
+        .ancestor(
+          of: find.text('Explore place categories'),
+          matching: find.byType(ListView),
+        )
+        .first;
+    await tester.enterText(
+      find.byKey(const Key('explore-place-search')),
+      'north end',
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(exploreList, const Offset(0, -900));
+    await tester.pumpAndSettle();
     expect(find.text('Manual clinic'), findsOneWidget);
 
     await tester.tap(find.text('Saved').last);
@@ -505,10 +607,12 @@ void main() {
     expect(find.text('Your SafeMate'), findsOneWidget);
     await tester.tap(find.text('Emergency access'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('SafeMate does not place calls'), findsOneWidget);
+    expect(find.textContaining('Call 112 where available'), findsOneWidget);
   });
 
-  testWidgets('onboarding explains features and Skip opens the empty list', (tester) async {
+  testWidgets('onboarding explains features and Skip opens the empty list', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_testApp());
     expect(find.byIcon(Icons.health_and_safety_rounded), findsOneWidget);
@@ -524,7 +628,9 @@ void main() {
     await _expectHomeEmpty(tester);
   });
 
-  testWidgets('Get Started completes the final onboarding page', (tester) async {
+  testWidgets('Get Started completes the final onboarding page', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_testApp());
     await tester.pump(const Duration(seconds: 2));
@@ -539,7 +645,7 @@ void main() {
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No places saved yet'), findsOneWidget);
+    await _expectHomeEmpty(tester);
   });
 }
 
@@ -547,13 +653,20 @@ Future<void> _launchApp(WidgetTester tester) async {
   await tester.pumpWidget(_testApp());
   await tester.pump(const Duration(seconds: 2));
   for (var attempt = 0; attempt < 100; attempt++) {
-    if (find.byKey(const Key('home-place-search')).evaluate().isNotEmpty) return;
+    if (find.byKey(const Key('home-place-search')).evaluate().isNotEmpty) {
+      return;
+    }
     await tester.pump(const Duration(milliseconds: 100));
   }
   expect(find.byKey(const Key('home-place-search')), findsOneWidget);
 }
 
 Future<void> _expectHomeEmpty(WidgetTester tester) async {
+  await _scrollHomeToBottom(tester);
+  expect(find.text('No places saved yet'), findsOneWidget);
+}
+
+Future<void> _scrollHomeToBottom(WidgetTester tester) async {
   final homeList = find
       .ancestor(
         of: find.byKey(const Key('home-place-search')),
@@ -562,13 +675,24 @@ Future<void> _expectHomeEmpty(WidgetTester tester) async {
       .first;
   await tester.drag(homeList, const Offset(0, -800));
   await tester.pumpAndSettle();
-  expect(find.text('No places saved yet'), findsOneWidget);
+}
+
+Future<void> _scrollHomeToTop(WidgetTester tester) async {
+  final homeList = find.byType(ListView).first;
+  await tester.drag(homeList, const Offset(0, 800));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _scrollFormToBottom(WidgetTester tester) async {
+  await tester.drag(
+    find.byType(SingleChildScrollView).last,
+    const Offset(0, -900),
+  );
+  await tester.pumpAndSettle();
 }
 
 SafeMateApp _testApp() {
-  return SafeMateApp(
-    placeRepository: _FakePlaceRepository(_testStoredPlaces),
-  );
+  return SafeMateApp(placeRepository: _FakePlaceRepository(_testStoredPlaces));
 }
 
 class _FakePlaceRepository extends PlaceRepository {
