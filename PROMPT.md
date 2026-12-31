@@ -15,12 +15,10 @@ Template: <TEMPLATE REPO URL, or the folder path on this machine>
 Working folder: Source-Code (the Flutter project lives and runs from here)
 
 STANDING RULES - apply to every step below:
-- COMMIT CHECKPOINT: after finishing a step, or after any change at all, list the changed files
-  and propose a message:
-      Commit these files?  Suggested: feat(ui): add dashboard screen
-  Then wait for my reply. "yes" accepts the suggestion; any other text replaces it; "no" skips
-  this checkpoint. Never stage, commit or push without my reply.
-- Every commit goes through the commit agent (skill commit-progression-changelog-builder):
+- COMMIT CHECKPOINT: after finishing a step, invoke `/commit`. It runs the complete read-only
+  audit and asks exactly "Commit these files?". Wait for explicit confirmation; after that,
+  provide a commit message when asked. Never stage, unstage, commit or push without my reply.
+- Every commit goes through the `/commit` skill (`.github/skills/commit/SKILL.md`):
   primary commit with my message, then a separate docs(changelog): record progression for <hash>
   commit, then push to origin. That is 2 commits per checkpoint; do not skip the changelog commit.
 - SCREENSHOT (Chrome): the app runs as `flutter run -d chrome --web-port=8080`. Keep Chrome
@@ -42,17 +40,19 @@ STANDING RULES - apply to every step below:
   Never invent test results, screenshots or keylogger logs.
 
 STEP 1 - Audit the template and take a baseline commit
-  1. Print the repo tree for Source-Code/, apk/, assets/ and setup/ (files only, no build junk:
+  1. Print file paths for Source-Code/, apk/, assets/ and setup/ (no build junk:
      .dart_tool/, build/, .idea/, *.iml, android/local.properties).
-  2. Check tools: flutter --version, git --version, python --version, adb devices,
-     and whether OpenCode is configured. Report a PASS / MISSING table.
-  3. Check the agent wiring exists:
-       .agents/skills/commit-progression-changelog-builder/SKILL.md
+  2. Check Flutter, Git, Python, ADB, and OpenCode installation/configuration. Report PASS/MISSING.
+  3. Check the workflow files:
+       setup/.agents/skills/commit-progression-changelog-builder/SKILL.md (legacy path)
+       .github/skills/commit/SKILL.md (active Copilot skill)
        setup/AGENTS.md   setup/COMMIT_COMMAND.md   opencode.json
        setup/keylogger/Windows/logs/.gitkeep
-  4. Check git: branch, remote origin, staged files, uncommitted changes.
-  5. If anything is missing or uncommitted, report it. Then ask: "Commit these files?"
-  Do not change any file in this step. Audit and report only.
+  4. Check Git branch, whether origin is configured (never show its URL), staged, unstaged,
+     and untracked paths. Do not show diffs or file contents.
+  5. Present the complete report, then ask exactly: "Commit these files?"
+  Do not change, stage, unstage, commit, or push any file during the audit. Never read keylogger
+  log contents or reveal secrets. Wait for explicit confirmation before committing.
 
 STEP 2 - Implementation plan (show it before writing any code)
   1. Write IMPLEMENTATION_PLAN.md at the repo root containing:
